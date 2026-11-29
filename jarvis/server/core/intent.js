@@ -4,6 +4,7 @@
 import { parseWhen, stripWhen } from '../productivity/timeparse.js';
 import { unitOf } from '../tools/utility.js';
 import { SMALLTALK } from '../brain/analyze.js';
+import { tickersIn } from '../markets/engine.js';
 
 const has = (t, ...res) => res.some((r) => r.test(t));
 
@@ -31,6 +32,15 @@ export function parseIntegration(text) {
   if (/(?:כניסת|צאת|זמני|הדלקת נרות של)\s*(?:ה)?שבת|מתי (?:נכנסת|יוצאת|נכנס|יוצא)\s*(?:ה)?שבת|מתי (?:ה)?שבת (?:נכנסת|יוצאת)|הדלקת נרות|פרשת השבוע|shabbat (?:times|starts|ends)|candle[- ]lighting|havdalah|when does shabbat/i.test(t)) return { agent: 'research', tool: 'hebcal.shabbat', args: {} };
   if (/(?:מתי|מה|אילו|איזה)\s+(?:ה)?חג(?:ים)?(?=$|[\s?.!,])|next (?:jewish )?holiday|upcoming holidays/i.test(t) && !/תזכיר|remind/i.test(t)) return { agent: 'research', tool: 'hebcal.holidays', args: {} };
   if (/(?:מה )?התאריך העברי|תאריך עברי|hebrew date/i.test(t)) return { agent: 'research', tool: 'hebcal.date', args: {} };
+  // Market brain (analysis only): needs a recognizable stock (name or ticker)
+  if (/מצב התיק|התיק שלי|תיק ההשקעות|האחזקות שלי|\bmy (?:stock )?portfolio\b|\bmy holdings\b/i.test(t)) return { agent: 'finance', tool: 'markets.portfolio', args: {} };
+  if (/סרוק את (?:רשימת )?המעקב|בדוק את (?:רשימת )?המעקב|מה (?:קורה|חדש) (?:עם|ב)רשימת המעקב|scan (?:my )?watch ?list|check (?:my )?watch ?list/i.test(t)) return { agent: 'finance', tool: 'markets.scan', args: {} };
+  const tick = tickersIn(t);
+  if (tick.length) {
+    if (/^(?:תעקוב|עקוב|הוסף|תוסיף)\s+(?:אחרי|אחר|את)?|לרשימת (?:ה)?מעקב|^(?:watch|track|follow)\b|to (?:my )?watch ?list/i.test(t)) return { agent: 'finance', tool: 'markets.watch', args: { symbols: tick } };
+    if (tick.length > 1 && /השווה|תשווה|מה עדיף|איזו (?:מניה )?עדיפה|compare|which is better|\bvs\.?\b|\bor\b|או/i.test(t)) return { agent: 'finance', tool: 'markets.compare', args: { symbols: tick } };
+    if (/נתח|תנתח|ניתוח|מה דעתך על|כדאי לקנות|כדאי למכור|לקנות או למכור|מתי (?:כדאי )?(?:לקנות|למכור)|המלצה על|מה המצב של|מניית|מניה של|analy[sz]e|should i (?:buy|sell)|\bis \S+ a (?:good )?buy|buy or sell|what do you think (?:of|about)|outlook for|stock\b/i.test(t)) return { agent: 'finance', tool: tick.length > 1 ? 'markets.compare' : 'markets.analyze', args: tick.length > 1 ? { symbols: tick } : { symbol: tick[0] } };
+  }
   // Crypto (before currencies: "כמה עולה ביטקוין")
   const coinWords = /ביטקוין|bitcoin|\bbtc\b|את'?ריום|אית'?ריום|ethereum|סולאנה|solana|דוג'?קוין|dogecoin|ריפל|\bxrp\b|קרדנו|cardano|קריפטו|crypto/i;
   if (coinWords.test(t) && /כמה|מחיר|שווה|עולה|שער|price|worth|how much|value/i.test(t)) {

@@ -12,6 +12,7 @@ import { evaluate, parseDate, daysUntil, convert } from './utility.js';
 import { toMinor, goalProbability } from '../wealth/calc.js';
 import { gatherContext, contextBlock, withSources } from '../brain/context.js';
 import { integrationTools } from '../integrations/tools.js';
+import { marketTools } from '../markets/tools.js';
 
 const dt = (iso, lang) => new Date(iso).toLocaleString(lang === 'he' ? 'he-IL' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -449,6 +450,7 @@ ${(a.memories ?? []).map((m) => `- ${m.content} [${m.provenance}]`).join('\n') |
 
   // ---------- real external integrations ----------
   integrationTools(s, def);
+  marketTools(s, def);
 
   return T;
 }

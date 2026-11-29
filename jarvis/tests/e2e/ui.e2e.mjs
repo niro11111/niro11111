@@ -10,7 +10,7 @@ import { DemoHomeAdapter } from '../../server/home/smarthome.js';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const VIEWS = ['command', 'conversation', 'map', 'agents', 'brain', 'learn', 'neural', 'graph', 'worlds', 'missions', 'ai', 'automations', 'knowledge', 'planner', 'wealth', 'home', 'devices', 'console', 'database', 'integrations', 'hearing', 'privacy', 'preferences'];
+const VIEWS = ['command', 'conversation', 'map', 'agents', 'brain', 'learn', 'neural', 'graph', 'worlds', 'missions', 'ai', 'automations', 'knowledge', 'planner', 'wealth', 'markets', 'home', 'devices', 'console', 'database', 'integrations', 'hearing', 'privacy', 'preferences'];
 
 const s = await createApp({ router: new ModelRouter(), home: new DemoHomeAdapter(), fetch: async () => { throw new Error('offline'); } });
 const { WorldRunner } = await import('../../server/worlds/runner.js');
@@ -220,6 +220,35 @@ try {
     await fp.goto(`file://${html}#integrations`); await fp.waitForSelector('#srvOff');
     await fp.click('#srvOff'); await fp.waitForEvent('load');
     assert.deepEqual(fe, []); await fp.close();
+  });
+  await check('Markets: analyze a stock (view, reasons, chart, backtest, risk), watchlist, portfolio; no buy/sell controls', async () => {
+    const closes = []; let px = 50; for (let i = 0; i < 900; i++) { px *= 1 + 0.0015 + 0.008 * Math.sin(i / 6); closes.push(px); }
+    const d0 = Date.now() - 900 * 864e5;
+    const hist = (sym) => ({ symbol: sym, name: `${sym} Inc.`, currency: 'USD', exchange: 'NMS', source: 'recorded series (test)', bars: closes.map((c, i) => ({ date: new Date(d0 + i * 864e5).toISOString().slice(0, 10), open: c * 0.995, high: c * 1.01, low: c * 0.985, close: c, volume: 1e6 })) });
+    const orig = s.markets.history.bind(s.markets); s.markets.history = async (sym) => hist(sym);
+    try {
+      const mp = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+      const me = []; mp.on('pageerror', (e) => me.push(e.message));
+      await mp.goto(url); await mp.fill('#tokenInput', 'e2e'); await mp.click('#loginForm button'); await mp.waitForSelector('#view .core-wrap');
+      await mp.goto(`${url}#markets`); await mp.waitForSelector('#mkQ');
+      await mp.fill('#mkQ', 'אנבידיה'); await mp.click('#mkF button.primary');
+      await mp.waitForSelector('.verdict', { timeout: 15000 });
+      assert.match(await mp.textContent('#mkOut h2'), /NVDA/);
+      assert.match(await mp.textContent('.verdict b'), /אזור קנייה/);
+      assert.ok((await mp.locator('#mkOut .list li').count()) >= 7, 'every signal listed');
+      assert.match(await mp.textContent('#mkOut'), /בדיקה היסטורית/);
+      assert.ok(await mp.locator('#mkOut svg.chart polyline').count() >= 3, 'price + two averages');
+      await mp.fill('#mkAcc', '100000'); await mp.dispatchEvent('#mkAcc', 'change');
+      await mp.waitForFunction(() => /מניות/.test(document.getElementById('mkPos')?.textContent ?? ''), null, { timeout: 10000 });
+      await mp.click('#mkWatch'); await mp.waitForSelector('#mkWl [data-sym]');
+      await mp.click('#mkScan'); await mp.waitForSelector('#mkWl .tag');
+      await mp.fill('#mkH input[name=symbol]', 'NVDA'); await mp.fill('#mkH input[name=shares]', '10'); await mp.fill('#mkH input[name=avgPrice]', '100');
+      await mp.click('#mkH button'); await mp.waitForSelector('#mkPf table');
+      assert.match(await mp.textContent('#mkPf'), /NVDA/);
+      assert.equal(await mp.locator('#view button:text-matches("^(קנה|מכור|Buy|Sell)$")').count(), 0, 'no trading buttons');
+      if (process.env.SHOTMK) await mp.screenshot({ path: process.env.SHOTMK, fullPage: true });
+      assert.deepEqual(me, []); await mp.close();
+    } finally { s.markets.history = orig; }
   });
 } finally { await browser.close(); srv.close(); s.worldRunner.stopAll(); fsx.rmSync(worldsDir, { recursive: true, force: true }); }
 console.log(failures ? `\n${failures} failed` : '\nall e2e checks passed');

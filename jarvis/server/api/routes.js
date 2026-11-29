@@ -512,6 +512,19 @@ export function createApi(s, token, opts = {}) {
   // Incoming webhook: authenticated by its own secret URL token instead of the owner token.
   r('POST', '/api/hooks/in/:token', (req, p) => { if (!s.integrations.inboundCheck(p.token)) throw Object.assign(new Error('unknown hook'), { status: 404 }); return s.integrations.inboundHandle(req.body); }, 'hook');
 
+  // --- market brain (analysis only; never trades) ---
+  const MK = '/api/markets';
+  const qlang = (req) => (req.query.get('lang') === 'en' ? 'en' : req.body?.lang === 'en' ? 'en' : 'he');
+  r('GET', `${MK}/analyze/:symbol`, (req, p) => s.markets.analyze(decodeURIComponent(p.symbol), { lang: qlang(req), account: Number(req.query.get('account')) || null, riskPct: Number(req.query.get('risk')) || 1 }));
+  r('GET', `${MK}/resolve`, async (req) => ({ symbols: (await import('../markets/engine.js')).tickersIn(String(req.query.get('q') ?? '')) }));
+  r('GET', `${MK}/watch`, () => s.markets.watchlist());
+  r('POST', `${MK}/watch`, (req) => s.markets.watch(req.body.symbol, req.actor));
+  r('DELETE', `${MK}/watch/:id`, (req, p) => ({ deleted: s.markets.unwatch(p.id) }));
+  r('POST', `${MK}/scan`, (req) => s.markets.scan({ lang: qlang(req) }));
+  r('GET', `${MK}/portfolio`, (req) => s.markets.portfolio({ lang: qlang(req) }));
+  r('POST', `${MK}/holdings`, (req) => s.markets.addHolding(req.body, req.actor));
+  r('DELETE', `${MK}/holdings/:id`, (req, p) => ({ deleted: s.markets.removeHolding(p.id) }));
+
   // --- desktop bridge protocol ---
   r('POST', '/api/bridge/poll', (req) => { s.bridge.heartbeat(req.body.info); return { commands: s.bridge.take() }; }, 'bridge');
   r('POST', '/api/bridge/result/:id', (req, p) => ({ accepted: s.bridge.result(p.id, req.body) }), 'bridge');

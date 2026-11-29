@@ -32,6 +32,7 @@ import { MLService } from './ml/service.js';
 import { KnowledgeGraph } from './knowledge/graph.js';
 import { Worlds } from './worlds/engine.js';
 import { Integrations } from './integrations/hub.js';
+import { Markets } from './markets/engine.js';
 
 export async function createApp(opts = {}) {
   const { file = null, router = null, home = null, seed = true } = opts;
@@ -61,6 +62,7 @@ export async function createApp(opts = {}) {
   s.integrations = new Integrations(s);
   s.notifications.senders.telegram = s.integrations.notificationSender();
   s.notifications.senders.ntfy = s.integrations.ntfySender();
+  s.markets = new Markets(s);
   s.router.onCall = (c) => s.metrics.modelCall(c);
   s.tools = buildTools(s);
   s.core = new Core(s);
@@ -103,6 +105,8 @@ export function startScheduler(s, { everyMs = 30_000 } = {}) {
       s.memory.purgeExpired();
       await s.automations.tick();
       if (Date.now() - lastWatch > 5 * 60e3) { lastWatch = Date.now(); await s.watchers.tick(); }
+      // Market watchlist: re-analyzed twice a day; alerts when a stock's view changes.
+      if (s.markets.watchlist().length && Date.now() - (s.store.getMeta('markets_last_scan', 0) || 0) > 12 * 3600e3) { s.store.setMeta('markets_last_scan', Date.now()); await s.markets.scan({}).catch((e) => console.error('[markets]', e.message)); }
       // Connected calendar: real sync every 30 minutes.
       if (s.integrations.configured('ical') && Date.now() - (s.store.getMeta('ical_last_try', 0) || 0) > 30 * 60e3) { s.store.setMeta('ical_last_try', Date.now()); await s.integrations.icalSync().catch((e) => console.error('[ical]', e.message)); }
       await s.missions.tick();

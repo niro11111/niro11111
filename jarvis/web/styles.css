@@ -325,3 +325,13 @@ td.n, th.n { text-align: end; font-variant-numeric: tabular-nums; }
 .call-log .cl.jarvis { background: rgba(60, 180, 255, .1); }
 .call-ctrl { display: flex; gap: 10px; }
 .call-ctrl .call-mute[aria-pressed=true] { background: rgba(240, 181, 74, .25); }
+
+/* Markets */
+.verdict { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 12px; border: 1px solid currentColor; }
+.verdict b { font-size: 1.6rem; }
+.verdict.ok { color: #22e08a; background: rgba(34, 224, 138, .08); } .verdict.warn { color: #f0b54a; background: rgba(240, 181, 74, .08); } .verdict.bad { color: #ff5d6c; background: rgba(255, 93, 108, .08); }
+.verdict span { color: var(--muted, #8aa0b8); font-size: .9em; }
+.scorebar { position: relative; height: 10px; border-radius: 5px; margin-top: 12px; background: linear-gradient(90deg, #ff5d6c, #f0b54a 50%, #22e08a); }
+.scorebar i { position: absolute; top: -4px; width: 4px; height: 18px; background: #fff; border-radius: 2px; transform: translateX(-50%); box-shadow: 0 0 6px #000; }
+[dir=rtl] .scorebar { background: linear-gradient(-90deg, #ff5d6c, #f0b54a 50%, #22e08a); } [dir=rtl] .scorebar i { transform: translateX(50%); }
+.tbl { width: 100%; border-collapse: collapse; } .tbl td, .tbl th { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.06); text-align: start; }

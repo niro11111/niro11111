@@ -10,6 +10,7 @@ import { neuralView, graphView, databaseView } from './mlview.js';
 import { worldsView } from './worldsview.js';
 import { hearView } from './hearview.js';
 import { toggleCall } from './call.js';
+import { marketsView } from './marketsview.js';
 import { integrationsView } from './integrationsview.js';
 import { wake, wakeWordOf, testWake, toggleWake, persona } from './wakeui.js';
 
@@ -599,7 +600,7 @@ async function brainExtras(v) {
 
 export const VIEWS = [
   ['sec_core'], ['command', '◉', command], ['conversation', '◍', conversation], ['map', '⌬', map], ['agents', '⎔', agents], ['brain', '🧠', brainView], ['learn', '⟲', learnView], ['neural', '◎', neuralView], ['graph', '✳', graphView], ['worlds', '🌐', worldsView], ['missions', '◈', missionsView], ['ai', '✦', aiStudio], ['automations', '⟳', automations], ['knowledge', '⛁', knowledge],
-  ['sec_life'], ['planner', '✓', planner], ['wealth', '₪', wealth], ['home', '⌂', home],
+  ['sec_life'], ['planner', '✓', planner], ['wealth', '₪', wealth], ['markets', '📈', marketsView], ['home', '⌂', home],
   ['sec_system'], ['devices', '⌚', devices], ['console', '⌨', consoleView], ['database', '⛃', databaseView], ['integrations', '🔌', integrationsView], ['hearing', '🎙', hearView], ['privacy', '⛨', privacy], ['preferences', '⚙', settings],
 ];
 export { toggleListening };
