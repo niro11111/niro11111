@@ -254,6 +254,20 @@ try {
       assert.deepEqual(me, []); await mp.close();
     } finally { s.markets.history = orig; }
   });
+  await check('Morning briefing panel: settings saved, "send me one now" shows the briefing and notifies', async () => {
+    const bp = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await bp.goto(url); await bp.fill('#tokenInput', 'e2e'); await bp.click('#loginForm button'); await bp.waitForSelector('#view .core-wrap');
+    await bp.goto(`${url}#preferences`); await bp.waitForSelector('#mbNow', { timeout: 15000 });
+    await bp.fill('#mbTime', '06:45'); await bp.dispatchEvent('#mbTime', 'change'); await bp.check('#mbOn');
+    await bp.waitForFunction(() => true); await bp.waitForTimeout(500);
+    const st = (await import('../../server/brain/morning.js')).briefingSettings(s);
+    assert.equal(st.enabled, true); assert.equal(st.time, '06:45');
+    const n0 = s.notifications.list().length;
+    await bp.click('#mbNow'); await bp.waitForFunction(() => /בוקר טוב|צהריים טובים|ערב טוב|לילה טוב/.test(document.getElementById('mbOut').textContent), null, { timeout: 30000 });
+    assert.equal(s.notifications.list().length, n0 + 1);
+    (await import('../../server/brain/morning.js')).setBriefingSettings(s, { enabled: false });
+    await bp.close();
+  });
 } finally { await browser.close(); srv.close(); s.worldRunner.stopAll(); fsx.rmSync(worldsDir, { recursive: true, force: true }); }
 console.log(failures ? `\n${failures} failed` : '\nall e2e checks passed');
 process.exit(failures ? 1 : 0);

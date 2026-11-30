@@ -138,7 +138,7 @@ export const moreMethods = {
     const url = this.secret('ical', 'url');
     if (!url) throw Object.assign(new Error('calendar address is not set (Integrations → Calendar)'), { status: 409 });
     return this.tracked('ical', async () => {
-      const text = await this.http(url.replace(/^webcal:/i, 'https:'), { as: 'text', timeout: 15000 });
+      const text = await this.http(url.replace(/^webcal:/i, 'https:'), { as: 'text', timeout: 15000, browserOk: false });
       if (!/BEGIN:VCALENDAR/i.test(String(text))) throw Object.assign(new Error('this address did not return an iCal calendar (BEGIN:VCALENDAR missing)'), { status: 502 });
       const events = parseICS(String(text));
       const store = this.s.store;

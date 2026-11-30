@@ -105,6 +105,8 @@ export function startScheduler(s, { everyMs = 30_000 } = {}) {
       s.memory.purgeExpired();
       await s.automations.tick();
       if (Date.now() - lastWatch > 5 * 60e3) { lastWatch = Date.now(); await s.watchers.tick(); }
+      // Automatic morning briefing at the chosen time (once a day).
+      { const { maybeSendBriefing } = await import('./brain/morning.js'); await maybeSendBriefing(s).catch((e) => console.error('[briefing]', e.message)); }
       // Market watchlist: re-analyzed twice a day; alerts when a stock's view changes.
       if (s.markets.watchlist().length && Date.now() - (s.store.getMeta('markets_last_scan', 0) || 0) > 12 * 3600e3) { s.store.setMeta('markets_last_scan', Date.now()); await s.markets.scan({}).catch((e) => console.error('[markets]', e.message)); }
       // Connected calendar: real sync every 30 minutes.

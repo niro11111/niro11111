@@ -13,7 +13,7 @@ A personal AI operating system for one household. It covers:
 ```bash
 cd jarvis && npm install && npm start     # backend + frontend + SQLite database at http://127.0.0.1:7777 (paste the printed token)
 npm run start:public                      # same, plus a free public https address (needs cloudflared)
-npm test                                  # 144 unit / integration / API tests
+npm test                                  # 147 unit / integration / API tests
 npm run load:test                         # concurrent mixed load against the real API router
 npm run test:e2e                          # browser tests: all screens, RTL/LTR, a11y, approvals, phone width
 npm run build:webapp                      # dist/webapp: the COMPLETE JARVIS in the browser, plus dist/jarvis.html:

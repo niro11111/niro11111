@@ -435,6 +435,17 @@ async function settings(v) {
     <form id="wkT" class="row"><input name="t" class="grow" dir="auto" placeholder="${he() ? 'בדיקה: הקלידו משפט כפי שהמיקרופון היה שומע' : 'Test: type a sentence as the microphone would hear it'}" aria-label="test"><button class="btn sm">${he() ? 'בדוק' : 'Test'}</button></form><div id="wkR" class="small" style="margin-top:6px"></div>`;
   $('#pf').closest('.panel').after(wk);
   $('#wkTog').onclick = async () => { await toggleWake(); settings(v); };
+  // Morning briefing: on/off, time, and a "send me one now" test.
+  const bs = await api('/api/briefing/settings').catch(() => null);
+  if (bs && v.isConnected) {
+    v.insertAdjacentHTML('beforeend', `<div class="panel glass corner" style="margin-top:14px"><h2>☀ ${he() ? 'תדריך בוקר' : 'Morning briefing'}</h2>
+      <p class="small">${he() ? 'מזג אוויר, יומן, משימות, חשבונות, שבת וחגים, שער הדולר, רשימת המעקב וכותרות: בהודעה אחת. נשלח כהתראה (וגם לטלגרם/לטלפון אם מחוברים), ונאמר גם כשאומרים "בוקר טוב".' : 'Weather, calendar, tasks, bills, Shabbat and holidays, the dollar rate, the watchlist and headlines in one message. Sent as a notification (also to Telegram/phone if connected), and spoken when you say "good morning".'}</p>
+      <div class="row"><label class="row small"><input id="mbOn" type="checkbox" ${bs.enabled ? 'checked' : ''}> ${he() ? 'לשלוח כל בוקר בשעה' : 'Send every morning at'}</label><input id="mbTime" type="time" value="${esc(bs.time)}" style="max-width:120px"><button id="mbNow" class="btn sm">${he() ? 'שלח לי עכשיו' : 'Send me one now'}</button></div>
+      <pre id="mbOut" class="small" dir="auto" style="white-space:pre-wrap;margin-top:8px"></pre></div>`);
+    const save = () => api('/api/briefing/settings', { method: 'PUT', body: { enabled: $('#mbOn').checked, time: $('#mbTime').value, lang: getLang() } }).then(() => toast(t('saved'))).catch((e) => toast(e.message));
+    $('#mbOn').onchange = save; $('#mbTime').onchange = save;
+    $('#mbNow').onclick = async () => { $('#mbOut').textContent = '…'; try { const b = await api('/api/briefing/morning', { method: 'POST', body: { lang: getLang(), send: true } }); $('#mbOut').textContent = b.text; speak(b.text); } catch (e) { $('#mbOut').textContent = e.message; } };
+  }
   $('#wkT').onsubmit = (e) => { e.preventDefault(); const m = testWake(e.target.t.value); $('#wkR').innerHTML = m.matched ? `✓ ${he() ? 'יעיר את' : 'Wakes'} ${esc(persona.name)}${m.command ? ` · ${he() ? 'פקודה' : 'command'}: <b dir="auto">${esc(m.command)}</b>` : ` · ${he() ? 'ימתין לפקודה' : 'waits for a command'}`}` : `✕ ${he() ? 'לא יעיר' : 'Would not wake'}`; };
   $('#lf').onsubmit = async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { await api('/api/context/location', { method: 'PUT', body: { name: f.name, lat: Number(f.lat), lon: Number(f.lon) } }); toast(t('saved')); } catch (err) { toast(err.message); } };
   $('#logout').onclick = () => { auth.set(''); location.reload(); };

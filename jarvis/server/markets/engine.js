@@ -43,7 +43,7 @@ export class Markets {
   }
   async yahoo(sym) {
     const ua = typeof window === 'undefined' ? { 'user-agent': 'Mozilla/5.0 (JARVIS personal assistant)' } : {};
-    const r = await this.http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d&includeAdjustedClose=true`, { headers: ua, timeout: 12000 });
+    const r = await this.http(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5y&interval=1d&includeAdjustedClose=true`, { headers: ua, timeout: 12000, browserOk: false });
     const res = r?.chart?.result?.[0]; if (!res) throw new Error(`yahoo: ${r?.chart?.error?.description ?? 'no data'}`);
     const q = res.indicators.quote[0]; const adj = res.indicators.adjclose?.[0]?.adjclose;
     const bars = res.timestamp.map((t, i) => {
@@ -54,7 +54,7 @@ export class Markets {
   }
   async stooq(sym) {
     const s = /[.]/.test(sym) ? sym.toLowerCase() : `${sym.toLowerCase()}.us`;
-    const csv = String(await this.http(`https://stooq.com/q/d/l/?s=${encodeURIComponent(s)}&i=d`, { as: 'text', timeout: 12000 }));
+    const csv = String(await this.http(`https://stooq.com/q/d/l/?s=${encodeURIComponent(s)}&i=d`, { as: 'text', timeout: 12000, browserOk: false }));
     if (!/^Date,Open,High,Low,Close/i.test(csv)) throw new Error(`stooq: ${csv.slice(0, 60).trim() || 'no data'}`);
     const bars = csv.trim().split('\n').slice(1).map((l) => l.split(',')).map(([date, o, h, lo, c, v]) => ({ date, open: +o, high: +h, low: +lo, close: +c, volume: +(v ?? 0) })).filter((b) => b.close > 0).slice(-1300);
     return { symbol: sym, name: sym, currency: /\.TA$/i.test(sym) ? 'ILA' : 'USD', exchange: null, bars, source: 'Stooq' };

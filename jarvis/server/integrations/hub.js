@@ -132,7 +132,10 @@ export class Integrations {
   }
 
   // ---------- HTTP ----------
-  async http(url, { method = 'GET', headers = {}, body, timeout = 10000, as = 'json' } = {}) {
+  async http(url, { method = 'GET', headers = {}, body, timeout = 10000, as = 'json', browserOk = true } = {}) {
+    // Inside a browser page (HTML file, claude.ai) services that do not allow cross-site calls
+    // (RSS feeds, stock prices, calendar feeds) are not attempted: the browser would block them.
+    if (!browserOk && typeof window !== 'undefined') throw err(`${new URL(url).hostname} cannot be reached from a browser page (the site does not allow it). Run the JARVIS server (start-jarvis) or connect this page to it.`, 409);
     let r;
     try {
       r = await this.fetch(url, { method, headers: { ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
@@ -316,7 +319,7 @@ export class Integrations {
     if (source) { const f = feeds.filter((x) => x.name.toLowerCase().includes(String(source).toLowerCase())); if (f.length) feeds = f; }
     const per = Math.max(2, Math.ceil(limit / feeds.length));
     const results = await Promise.all(feeds.map(async (f) => {
-      try { const xml = await this.http(f.url, { as: 'text', timeout: 8000 }); return { name: f.name, ok: true, items: parseFeed(String(xml), per).map((i) => ({ ...i, source: f.name })) }; }
+      try { const xml = await this.http(f.url, { as: 'text', timeout: 8000, browserOk: false }); return { name: f.name, ok: true, items: parseFeed(String(xml), per).map((i) => ({ ...i, source: f.name })) }; }
       catch (e) { return { name: f.name, ok: false, error: e.message, items: [] }; }
     }));
     const items = results.flatMap((r) => r.items).slice(0, limit);

@@ -34,10 +34,15 @@ export function buildTools(s) {
   const def = (name, spec) => { T[name] = { name, input: TOOL_SCHEMAS[name] ?? {}, ...spec }; };
 
   // ---------- productivity ----------
-  def('briefing.daily', { risk: RISK.READ, desc: 'Daily briefing', run: async (a, ctx) => {
+  def('briefing.daily', { risk: RISK.READ, desc: 'Daily / morning briefing from every connected source', run: async (a, ctx) => {
     const b = productivity.dailyBriefing({ lang: ctx.lang, wealth: { upcomingBills: wealth.upcomingBills(ctx) },
       approvals: store.all('approvals', (x) => x.status === 'pending'), home: await home.devices() });
-    return { data: b, summary: b.text };
+    // The full morning briefing (weather, calendar, Shabbat, rates, watchlist, news) when the services answer.
+    try {
+      const { morningBriefing } = await import('../brain/morning.js');
+      const m = await morningBriefing(s, { lang: ctx.lang });
+      return { data: { ...b, morning: m.data, skipped: m.skipped }, summary: `${b.text.split('\n')[0]}\n${m.text}` };
+    } catch { return { data: b, summary: b.text }; }
   } });
   def('briefing.weekly', { risk: RISK.READ, desc: 'Weekly review', run: async (a, ctx) => {
     const w = wealth.analysis(ctx);

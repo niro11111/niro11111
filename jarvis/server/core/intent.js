@@ -83,6 +83,8 @@ export function parseClause(raw, convo = {}) {
   let m;
 
   // --- conversation: greetings and thanks need no model and no tools ---
+  // "Good morning" gets the morning briefing, like a real assistant would.
+  if (/^(?:בוקר טוב|good morning|תדריך(?: בוקר)?|morning briefing)[\s,!.]*(?:jarvis|ג'?ארוויס|ג׳ארוויס)?[\s!.?]*$/i.test(text.trim())) return [{ agent: 'assistant', tool: 'briefing.daily', args: {} }];
   if (SMALLTALK.test(text.trim())) return [{ agent: 'assistant', tool: 'chat.smalltalk', args: { text } }];
   // --- Digital World Engine: build a complete system/product/business from an idea ---
   if (/^(?:build|create|make|develop|turn)\b[\s\S]{0,40}?\b(?:crm|erp|system|platform|saas|store|shop|e-?commerce|website|web ?site|landing page|business|portal|marketplace|booking|inventory|help ?desk|product|idea)\b/i.test(text) || /^(?:תבנה|בנה|תיצור|צור|תקים|הקם|תפתח|פתח)\s[\s\S]{0,40}?(?:מערכת|פלטפורמה|חנות|אתר|עסק|פורטל|CRM|ERP|מוצר|דף נחיתה)/i.test(text)) {

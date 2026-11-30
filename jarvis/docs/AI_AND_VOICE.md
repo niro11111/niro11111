@@ -110,3 +110,12 @@ Model output is always data: it is validated, never executed directly, and it ca
 
 - `tests/assistant.test.js` (5 tests): wake matching with positives and negatives, rename by voice and stripping, the AI designer with schema, caching, fallbacks and corrective retry, honest behavior with no model, copilot grounding.
 - `tests/e2e/webapp.e2e.mjs`: simulated speech. Saying "ג׳ארוויס כמה הוצאנו החודש" runs the command; a sentence without the wake word is ignored; a voice rename changes the brand and the wake word; the copilot opens on a screen.
+
+## ☀ Morning briefing (`server/brain/morning.js`)
+
+| | |
+|---|---|
+| Trigger | Saying "בוקר טוב" / "good morning", "תדריך בוקר", "תארגן לי את היום"; or automatically at a chosen time (Preferences → Morning briefing). The automatic briefing arrives as a notification, and also to Telegram or phone push when they are connected. |
+| Content | Greeting and Hebrew date, weather, today's calendar (including the synced iCal), tasks due and overdue, reminders, bills due, Shabbat times on Thursday/Friday, holidays this week, the dollar rate, the watchlist's buy/avoid stocks, three headlines, and where to start |
+| Honesty | Every source is pulled in parallel with an 8 s limit. A source that fails is left out and listed in `skipped`, never filled in. |
+| In the browser | Sources that do not allow cross-site calls (RSS, stock prices, calendar feeds) are not attempted from a browser page; the reply says the server is needed |

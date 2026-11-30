@@ -512,6 +512,11 @@ export function createApi(s, token, opts = {}) {
   // Incoming webhook: authenticated by its own secret URL token instead of the owner token.
   r('POST', '/api/hooks/in/:token', (req, p) => { if (!s.integrations.inboundCheck(p.token)) throw Object.assign(new Error('unknown hook'), { status: 404 }); return s.integrations.inboundHandle(req.body); }, 'hook');
 
+  // --- morning briefing ---
+  r('GET', '/api/briefing/settings', async () => (await import('../brain/morning.js')).briefingSettings(s));
+  r('PUT', '/api/briefing/settings', async (req) => (await import('../brain/morning.js')).setBriefingSettings(s, req.body));
+  r('POST', '/api/briefing/morning', async (req) => { const m = await import('../brain/morning.js'); const b = await m.morningBriefing(s, { lang: req.body.lang === 'en' ? 'en' : 'he' }); if (req.body.send) await s.notifications.send({ title: req.body.lang === 'en' ? '☀ Morning briefing' : '☀ תדריך הבוקר', body: b.text, priority: 'high', event: 'briefing' }); return b; });
+
   // --- market brain (analysis only; never trades) ---
   const MK = '/api/markets';
   const qlang = (req) => (req.query.get('lang') === 'en' ? 'en' : req.body?.lang === 'en' ? 'en' : 'he');
