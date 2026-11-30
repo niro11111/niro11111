@@ -112,3 +112,47 @@ test('JARVIS never buys or sells stocks', async () => {
   }
   assert.ok(!Object.keys(s.tools).some((k) => /^markets\.(buy|sell|trade|order)/.test(k)), 'no trading tool exists');
 });
+
+test('scanner ranks a fixed universe, names what failed, caches; "which stocks should I buy" by voice', async () => {
+  const { UNIVERSES } = await import('../server/markets/engine.js');
+  UNIVERSES.test = { label: ['Test', 'בדיקה'], symbols: ['DWNC', 'UPCO', 'NOSUCH'] };
+  try {
+    const { s, n } = await mk();
+    const r = await s.markets.screen({ universe: 'test', lang: 'he' });
+    assert.deepEqual(r.ranked.map((x) => x.symbol), ['UPCO', 'DWNC']);
+    assert.deepEqual(r.failed.map((x) => x.symbol), ['NOSUCH']);
+    assert.deepEqual(r.counts, { buy: 1, hold: 0, avoid: 1 });
+    const calls = n.calls.length; await s.markets.screen({ universe: 'test', lang: 'he' });
+    assert.equal(n.calls.length, calls, 'second scan served from the 6-hour cache');
+    await assert.rejects(() => s.markets.screen({ universe: 'mars' }), /universe/);
+    const t = await say(s, 'which stocks should I buy');
+    assert.deepEqual(t.plan.tools, ['markets.screen']);
+  } finally { delete UNIVERSES.test; }
+});
+
+test('price alerts in words become watchers that fire once when the price crosses', async () => {
+  const { s } = await mk();
+  const r = await say(s, 'תתריע לי אם UPCO יורדת מתחת ל-100000');
+  assert.equal(r.state, 'COMPLETED', r.response);
+  const w = s.watchers.list().find((x) => x.metric === 'stock_price');
+  assert.deepEqual([w.params.symbol, w.op, w.value], ['UPCO', '<', 100000]);
+  assert.match(r.response, /התנאי כבר מתקיים/, 'already true at creation: said right away, not later');
+  const fired = s.store.get('watchers', w.id);
+  assert.equal(fired.lastValue, Math.round(DATA.UPCO.at(-1) * 100) / 100, 'the real last price was checked');
+  assert.equal((await s.watchers.tick()).length, 0, 'no repeat while still true');
+  // An alert that is not true yet fires exactly once when the price crosses it.
+  const level = Math.round(DATA.UPCO.at(-1) * 1.1);
+  await say(s, `תתריע לי אם UPCO עולה מעל ${level}`, 't3');
+  const w2 = s.watchers.list().find((x) => x.metric === 'stock_price' && x.op === '>');
+  assert.equal(s.store.get('watchers', w2.id).state, false);
+  const saved = DATA.UPCO; DATA.UPCO = [...saved.slice(0, -1), saved.at(-1) * 1.2]; s.markets.mem.clear();
+  try {
+    const n0 = s.notifications.list().length;
+    const f = await s.watchers.tick();
+    assert.equal(f.length, 1, JSON.stringify(f)); assert.equal(s.notifications.list().length, n0 + 1);
+    assert.equal((await s.watchers.tick()).length, 0, 'once');
+  } finally { DATA.UPCO = saved; s.markets.mem.clear(); }
+  const up = await say(s, 'alert me if UPCO rises more than 50%', 't2');
+  assert.equal(up.state, 'COMPLETED', up.response);
+  assert.ok(s.watchers.list().some((x) => x.metric === 'stock_day_change_pct' && x.op === '>' && x.value === 50));
+});

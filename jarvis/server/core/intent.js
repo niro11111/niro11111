@@ -35,8 +35,13 @@ export function parseIntegration(text) {
   // Market brain (analysis only): needs a recognizable stock (name or ticker)
   if (/מצב התיק|התיק שלי|תיק ההשקעות|האחזקות שלי|\bmy (?:stock )?portfolio\b|\bmy holdings\b/i.test(t)) return { agent: 'finance', tool: 'markets.portfolio', args: {} };
   if (/סרוק את (?:רשימת )?המעקב|בדוק את (?:רשימת )?המעקב|מה (?:קורה|חדש) (?:עם|ב)רשימת המעקב|scan (?:my )?watch ?list|check (?:my )?watch ?list/i.test(t)) return { agent: 'finance', tool: 'markets.scan', args: {} };
+  // "Which stocks should I buy now?" → scan a fixed universe and rank it
+  if (/(?:אילו|איזה|מה ה?|מהן ה?)\s*(?:מניות|תעודות ה?סל)\s+(?:כדאי|שווה|הכי|הטובות|חזקות)|מניות (?:הכי )?(?:חזקות|טובות) (?:עכשיו|כרגע)|סרוק את (?:ה)?שוק|סריקת שוק|which stocks (?:should i|to) buy|best stocks (?:to buy|now|right now)|(?:stock|market) screener|scan the market/i.test(t)) {
+    const universe = /תל אביב|ישראל|בורסה בתל|\btase\b|israeli/i.test(t) ? 'il' : /תעודות ה?סל|תעודת ה?סל|\betfs?\b|מדדים|index funds?/i.test(t) ? 'etf' : 'us';
+    return { agent: 'finance', tool: 'markets.screen', args: { universe } };
+  }
   const tick = tickersIn(t);
-  if (tick.length) {
+  if (tick.length && !/תתריע|תודיע|התרע|הודע לי|alert me|notify me|let me know|warn me/i.test(t)) {
     if (/^(?:תעקוב|עקוב|הוסף|תוסיף)\s+(?:אחרי|אחר|את)?|לרשימת (?:ה)?מעקב|^(?:watch|track|follow)\b|to (?:my )?watch ?list/i.test(t)) return { agent: 'finance', tool: 'markets.watch', args: { symbols: tick } };
     if (tick.length > 1 && /השווה|תשווה|מה עדיף|איזו (?:מניה )?עדיפה|compare|which is better|\bvs\.?\b|\bor\b|או/i.test(t)) return { agent: 'finance', tool: 'markets.compare', args: { symbols: tick } };
     if (/נתח|תנתח|ניתוח|מה דעתך על|כדאי לקנות|כדאי למכור|לקנות או למכור|מתי (?:כדאי )?(?:לקנות|למכור)|המלצה על|מה המצב של|מניית|מניה של|analy[sz]e|should i (?:buy|sell)|\bis \S+ a (?:good )?buy|buy or sell|what do you think (?:of|about)|outlook for|stock\b/i.test(t)) return { agent: 'finance', tool: tick.length > 1 ? 'markets.compare' : 'markets.analyze', args: tick.length > 1 ? { symbols: tick } : { symbol: tick[0] } };

@@ -41,6 +41,16 @@ export function marketTools(s, def) {
     const rows = await M().scan({ lang: ctx.lang });
     return { data: rows, summary: rows.length ? rows.map((r) => (r.error ? `✕ ${r.symbol}: ${r.error}` : `${r.symbol}: ${label(r.action, ctx.lang)} (${r.score})${r.changed ? (he(ctx) ? ' ← השתנה' : ' ← changed') : ''}`)).join('\n') : (he(ctx) ? 'רשימת המעקב ריקה. אמרו למשל "עקוב אחרי אנבידיה".' : 'The watchlist is empty. Say e.g. "watch NVDA".') };
   } });
+  def('markets.screen', { risk: RISK.READ, desc: 'Scan a fixed universe of stocks/ETFs and rank them by the JARVIS score', input: { universe: { type: 'string', enum: ['us', 'il', 'etf'] } }, run: async (a, ctx) => {
+    const r = await M().screen({ universe: a.universe ?? 'us', lang: ctx.lang });
+    const H = he(ctx); const line = (x, i) => `${i + 1}. ${x.symbol} · ${label(x.action, ctx.lang)} (${x.score}, ${H ? 'ביטחון' : 'conf.'} ${x.confidence}%) · ${H ? 'שנה' : '1Y'} ${sgn(x.y1)}${x.top?.[0] ? ` · ${x.top[0]}` : ''}`;
+    const buys = r.ranked.filter((x) => x.action === 'buy'); const avoid = r.ranked.filter((x) => x.action === 'avoid').slice(-3).reverse();
+    return { data: r, summary: [`${r.label}: ${r.ranked.length} ${H ? 'נבדקו' : 'checked'} · ${r.counts.buy} ${label('buy', ctx.lang)} · ${r.counts.hold} ${label('hold', ctx.lang)} · ${r.counts.avoid} ${label('avoid', ctx.lang)}`,
+      buys.length ? `${H ? 'הכי חזקות עכשיו' : 'Strongest now'}:\n${buys.slice(0, 6).map(line).join('\n')}` : (H ? 'אף מניה לא באזור קנייה כרגע. לפעמים התשובה הנכונה היא לחכות.' : 'Nothing is in the buy zone right now. Sometimes the right answer is to wait.'),
+      avoid.length ? `${H ? 'הכי חלשות' : 'Weakest'}: ${avoid.map((x) => `${x.symbol} (${x.score})`).join(', ')}` : '',
+      r.failed.length ? `${H ? 'לא התקבלו נתונים' : 'No data'}: ${r.failed.map((x) => x.symbol).join(', ')}` : '',
+      `${H ? 'נכון ל' : 'As of'} ${r.at.slice(0, 16).replace('T', ' ')}. ${r.disclaimer}`].filter(Boolean).join('\n') };
+  } });
   def('markets.portfolio', { risk: RISK.READ, desc: 'My stock holdings with live value and profit/loss', input: {}, run: async (a, ctx) => {
     const p = await M().portfolio({ lang: ctx.lang });
     return { data: p, summary: p.rows.length ? `${p.rows.map((r) => (r.error ? `✕ ${r.symbol}: ${r.error}` : `${r.symbol}: ${r.shares} × ${n(r.price)} = ${n(r.value)} ${r.currency} (${sgn(r.plPct)})`)).join('\n')}\n${p.totals.map((t) => `${he(ctx) ? 'סה״כ' : 'Total'}: ${n(t.value)} ${t.currency} (${sgn(t.plPct)})`).join('\n')}` : (he(ctx) ? 'אין אחזקות רשומות. הוסיפו במסך שוק ההון.' : 'No holdings yet. Add them on the Markets screen.') };

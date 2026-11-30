@@ -3,6 +3,7 @@
 // against a fixed metric catalog); the scheduler then evaluates it with exact numbers, no model.
 // A watcher fires on the false->true edge, with a cooldown, so it never floods notifications.
 import { monthKey, monthSummary } from '../wealth/calc.js';
+import { tickersIn } from '../markets/engine.js';
 
 const CAT = { מסעדות: 'dining', מסעדה: 'dining', 'אוכל בחוץ': 'dining', בילויים: 'dining', סופר: 'groceries', מכולת: 'groceries', אוכל: 'groceries', דלק: 'transport', תחבורה: 'transport', רכב: 'transport',
   מנויים: 'subscriptions', קניות: 'shopping', ביגוד: 'shopping', חשמל: 'utilities', מים: 'utilities', חשבונות: 'utilities', דיור: 'housing', שכירות: 'housing', בריאות: 'health',
@@ -22,6 +23,9 @@ export const METRICS = {
   goal_pct: { desc: 'Percent of a savings goal reached', params: ['goal'], fn: (s, p, ctx) => s.wealth.goals({ ...ctx, actor: 'watcher' }).find((g) => g.name.toLowerCase().includes(String(p.goal).toLowerCase()))?.pct ?? 0 },
   devices_offline: { desc: 'Number of offline smart-home devices', params: [], fn: async (s) => (await s.home.devices()).filter((d) => !d.online).length },
   unread_notifications: { desc: 'Unread notifications', params: [], fn: (s) => s.notifications.list({ unread: true }).length },
+  stock_price: { desc: 'Latest price of a stock/ETF/crypto ticker (Yahoo Finance)', params: ['symbol'], fn: async (s, p) => (await s.markets.analyzeLite(p.symbol)).price },
+  stock_day_change_pct: { desc: 'Change of a ticker on the latest trading day (%)', params: ['symbol'], fn: async (s, p) => (await s.markets.analyzeLite(p.symbol)).d1 },
+  stock_score: { desc: 'JARVIS technical score of a ticker (−100…100)', params: ['symbol'], fn: async (s, p) => (await s.markets.analyze(p.symbol, { lang: 'en' })).score },
   temperature: { desc: 'Current outdoor temperature (°C) from the weather service', params: [], fn: async (s) => { const w = await s.weather.current(); if (!w.available) throw new Error('weather unavailable'); return w.temperature; } },
 };
 const OPS = { '>': (a, b) => a > b, '>=': (a, b) => a >= b, '<': (a, b) => a < b, '<=': (a, b) => a <= b, '==': (a, b) => a === b, '!=': (a, b) => a !== b };
@@ -54,6 +58,15 @@ export function parseRule(text) {
   if ((m = t.match(/(?:הרצף של|רצף)\s+(\S+(?:\s+\S+)?)\s+(?:נשבר|נקטע)|(?:my\s+)?(\w+)\s+streak\s+(?:breaks|is broken|ends)/i))) return { metric: 'habit_streak', params: { name: (m[1] ?? m[2]).trim() }, op: '==', value: 0 };
   if ((m = t.match(new RegExp(String.raw`(?:הטמפרטורה|טמפרטורה|חום)\s+(?:עולה על|מעל|עוברת)\s*` + NUM))) || (m = t.match(new RegExp(String.raw`temperature\s+(?:goes |is )?(?:over|above)\s*` + NUM, 'i')))) return { metric: 'temperature', params: {}, op: '>', value: Number(m[1]) };
   if ((m = t.match(new RegExp(String.raw`(?:הטמפרטורה|טמפרטורה)\s+(?:יורדת מתחת ל-?|מתחת ל-?)\s*` + NUM))) || (m = t.match(new RegExp(String.raw`temperature\s+(?:drops |goes |is )?(?:below|under)\s*` + NUM, 'i')))) return { metric: 'temperature', params: {}, op: '<', value: Number(m[1]) };
+  // Stocks: "תתריע לי אם NVDA יורדת מתחת ל-150", "alert me if AAPL goes above 250", "...יורדת ביותר מ-5% ביום"
+  const sym = tickersIn(t)[0];
+  if (sym) {
+    if ((m = t.match(new RegExp(String.raw`(?:יורד|יורדת|צונח|צונחת|נופל|נופלת)\s+(?:ביותר מ-?|יותר מ-?)\s*` + NUM + String.raw`\s*%`))) || (m = t.match(new RegExp(String.raw`(?:drops?|falls?|is down)\s+(?:more than|over|by more than)\s*` + NUM + String.raw`\s*%`, 'i')))) return { metric: 'stock_day_change_pct', params: { symbol: sym }, op: '<', value: -Number(m[1].replace(',', '.')) };
+    if ((m = t.match(new RegExp(String.raw`(?:עולה|קופצת|קופץ)\s+(?:ביותר מ-?|יותר מ-?)\s*` + NUM + String.raw`\s*%`))) || (m = t.match(new RegExp(String.raw`(?:rises?|jumps?|is up)\s+(?:more than|over|by more than)\s*` + NUM + String.raw`\s*%`, 'i')))) return { metric: 'stock_day_change_pct', params: { symbol: sym }, op: '>', value: Number(m[1].replace(',', '.')) };
+    if ((m = t.match(new RegExp(String.raw`(?:יורד|יורדת|נופל|נופלת|צונח|צונחת)?\s*(?:מתחת ל-?|מתחת)\s*\$?` + NUM))) || (m = t.match(new RegExp(String.raw`(?:drops?|falls?|goes|is)?\s*(?:below|under)\s*\$?` + NUM, 'i')))) return { metric: 'stock_price', params: { symbol: sym }, op: '<', value: Number(m[1].replace(',', '.')) };
+    if ((m = t.match(new RegExp(String.raw`(?:עולה|עולה על|עוברת|עובר|מעל)\s*(?:את\s+)?(?:מעל\s+)?\$?` + NUM))) || (m = t.match(new RegExp(String.raw`(?:rises?|goes|is|climbs?)?\s*(?:above|over)\s*\$?` + NUM, 'i')))) return { metric: 'stock_price', params: { symbol: sym }, op: '>', value: Number(m[1].replace(',', '.')) };
+    if (/(?:הופכת|נכנסת|עוברת)\s+ל(?:אזור )?קנייה|turns? (?:into )?a? ?buy|buy signal/i.test(t)) return { metric: 'stock_score', params: { symbol: sym }, op: '>=', value: 35 };
+  }
   return null;
 }
 

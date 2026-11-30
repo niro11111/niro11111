@@ -240,6 +240,10 @@ try {
       assert.ok(await mp.locator('#mkOut svg.chart polyline').count() >= 3, 'price + two averages');
       await mp.fill('#mkAcc', '100000'); await mp.dispatchEvent('#mkAcc', 'change');
       await mp.waitForFunction(() => /מניות/.test(document.getElementById('mkPos')?.textContent ?? ''), null, { timeout: 10000 });
+      await mp.click('#mkAlert button'); await mp.waitForTimeout(400);
+      assert.ok(s.watchers.list().some((w) => w.metric === 'stock_price' && w.params.symbol === 'NVDA'), 'price alert saved as a watcher');
+      await mp.click('[data-scr=etf]'); await mp.waitForSelector('#mkScr table', { timeout: 30000 });
+      assert.equal(await mp.locator('#mkScr tbody tr').count(), 13, 'every ETF in the universe ranked');
       await mp.click('#mkWatch'); await mp.waitForSelector('#mkWl [data-sym]');
       await mp.click('#mkScan'); await mp.waitForSelector('#mkWl .tag');
       await mp.fill('#mkH input[name=symbol]', 'NVDA'); await mp.fill('#mkH input[name=shares]', '10'); await mp.fill('#mkH input[name=avgPrice]', '100');

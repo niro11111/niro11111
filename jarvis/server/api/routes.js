@@ -517,6 +517,7 @@ export function createApi(s, token, opts = {}) {
   const qlang = (req) => (req.query.get('lang') === 'en' ? 'en' : req.body?.lang === 'en' ? 'en' : 'he');
   r('GET', `${MK}/analyze/:symbol`, (req, p) => s.markets.analyze(decodeURIComponent(p.symbol), { lang: qlang(req), account: Number(req.query.get('account')) || null, riskPct: Number(req.query.get('risk')) || 1 }));
   r('GET', `${MK}/resolve`, async (req) => ({ symbols: (await import('../markets/engine.js')).tickersIn(String(req.query.get('q') ?? '')) }));
+  r('GET', `${MK}/screen/:universe`, (req, p) => s.markets.screen({ universe: p.universe, lang: qlang(req), fresh: req.query.get('fresh') === '1' }));
   r('GET', `${MK}/watch`, () => s.markets.watchlist());
   r('POST', `${MK}/watch`, (req) => s.markets.watch(req.body.symbol, req.actor));
   r('DELETE', `${MK}/watch/:id`, (req, p) => ({ deleted: s.markets.unwatch(p.id) }));

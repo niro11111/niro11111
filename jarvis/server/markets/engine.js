@@ -60,6 +60,12 @@ export class Markets {
     return { symbol: sym, name: sym, currency: /\.TA$/i.test(sym) ? 'ILA' : 'USD', exchange: null, bars, source: 'Stooq' };
   }
 
+  /** Latest price and day change only (for alerts), from the same cached history. */
+  async analyzeLite(symbol) {
+    const h = await this.history(symbol); const b = h.bars; const p = last(b).close; const prev = b[b.length - 2]?.close;
+    return { symbol: h.symbol, price: Math.round(p * 100) / 100, d1: prev ? Math.round(pct(p, prev) * 100) / 100 : 0, date: last(b).date, currency: h.currency };
+  }
+
   // ---------------- the rule ----------------
   /** Indicator series computed once; signals at day i use only data up to day i (no look-ahead). */
   static series(bars) {
@@ -184,3 +190,32 @@ export class Markets {
   }
 }
 export const label = (a, lang = 'he') => ({ buy: lang === 'he' ? 'אזור קנייה' : 'buy zone', hold: lang === 'he' ? 'המתנה' : 'wait', avoid: lang === 'he' ? 'הימנעות' : 'avoid' }[a] ?? a ?? '—');
+
+// ---------------- market scanner ----------------
+// Fixed, visible universes (not cherry-picked after the fact). Symbols are Yahoo Finance tickers.
+export const UNIVERSES = {
+  us: { label: ['US large caps', 'מניות גדולות בארה״ב'], symbols: ['AAPL', 'MSFT', 'NVDA', 'GOOGL', 'AMZN', 'META', 'TSLA', 'AVGO', 'BRK-B', 'JPM', 'V', 'UNH', 'XOM', 'LLY', 'MA', 'HD', 'COST', 'PG', 'NFLX', 'AMD', 'ADBE', 'CRM', 'KO', 'PEP', 'ORCL'] },
+  il: { label: ['Tel Aviv leaders', 'מובילות בבורסה בתל אביב'], symbols: ['TEVA.TA', 'NICE.TA', 'ESLT.TA', 'LUMI.TA', 'POLI.TA', 'DSCT.TA', 'ICL.TA', 'BEZQ.TA', 'AZRG.TA', 'NVMI.TA', 'MZTF.TA', 'TSEM.TA'] },
+  etf: { label: ['Index & sector ETFs', 'תעודות סל: מדדים וסקטורים'], symbols: ['SPY', 'QQQ', 'DIA', 'IWM', 'EFA', 'EEM', 'GLD', 'TLT', 'VNQ', 'XLE', 'XLK', 'XLV', 'XLF'] },
+};
+
+/** Analyzes a whole universe (4 at a time) and ranks it. Results are kept for 6 hours. */
+Markets.prototype.screen = async function screen({ universe = 'us', lang = 'he', fresh = false } = {}) {
+  const U = UNIVERSES[universe]; if (!U) throw Object.assign(new Error(`universe: ${Object.keys(UNIVERSES).join(', ')}`), { status: 400 });
+  const key = `markets_screen_${universe}`;
+  const cached = this.s.store.getMeta(key, null);
+  if (!fresh && cached && Date.now() - Date.parse(cached.at) < 6 * 3600e3 && cached.lang === lang) return cached;
+  const rows = []; const queue = [...U.symbols];
+  const worker = async () => {
+    while (queue.length) {
+      const sym = queue.shift();
+      try { const r = await this.analyze(sym, { lang }); rows.push({ symbol: r.symbol, name: r.name, price: r.price, currency: r.currency, score: r.score, action: r.action, confidence: r.confidence, y1: r.perf.y1, m1: r.perf.m1, top: r.signals.filter((x) => x.vote !== 0).sort((a, b) => Math.abs(b.vote * b.weight) - Math.abs(a.vote * a.weight)).slice(0, 2).map((x) => x.text), date: r.date }); }
+      catch (e) { rows.push({ symbol: sym, error: e.message.slice(0, 160) }); }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  const ok = rows.filter((r) => !r.error).sort((a, b) => b.score - a.score || b.confidence - a.confidence);
+  const out = { universe, label: U.label[lang === 'he' ? 1 : 0], at: new Date().toISOString(), lang, ranked: ok, failed: rows.filter((r) => r.error), counts: { buy: ok.filter((r) => r.action === 'buy').length, hold: ok.filter((r) => r.action === 'hold').length, avoid: ok.filter((r) => r.action === 'avoid').length }, disclaimer: DISCLAIMER[lang === 'he' ? 'he' : 'en'] };
+  this.s.store.setMeta(key, out);
+  return out;
+};

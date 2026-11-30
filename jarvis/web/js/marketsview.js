@@ -35,6 +35,7 @@ function analysisHTML(r) {
       <div class="verdict ${a[0]}"><b>${he() ? a[2] : a[1]}</b><span>${L('score', 'ציון')} ${r.score} · ${L('confidence', 'ביטחון')} ${r.confidence}%</span></div>
       <p class="small">${he() ? a[4] : a[3]}</p>
       <div class="scorebar" aria-label="score ${r.score}"><i style="inset-inline-start:${(r.score + 100) / 2}%"></i></div><div class="row xs muted" style="justify-content:space-between"><span>−100</span><span>0</span><span>+100</span></div>
+      <form id="mkAlert" class="row xs" style="margin-top:12px;gap:6px"><span>🔔 ${L('Alert me when the price', 'התרע כשהמחיר')}</span><select name="op"><option value="<">${L('drops below', 'יורד מתחת ל')}</option><option value=">">${L('rises above', 'עולה מעל')}</option></select><input name="value" type="number" step="any" min="0" required style="max-width:90px" value="${esc(String(Math.round(r.price * 0.95 * 100) / 100))}"><button class="btn xs">${L('Set', 'הגדר')}</button></form>
       <p class="xs muted" style="margin-top:10px">⚠ ${esc(r.disclaimer)}</p></div>
     <div class="c6 panel glass corner"><h2>${L('Why: every signal', 'למה: כל הסימנים')}</h2><ul class="list">${r.signals.map((s) => `<li class="small"><b class="${s.vote > 0 ? 'ok' : s.vote < 0 ? 'err' : 'muted'}">${s.vote > 0 ? '▲' : s.vote < 0 ? '▼' : '•'}</b> ${esc(s.text)} <span class="xs muted">×${s.weight}</span></li>`).join('')}</ul></div>
     <div class="c6 col"><div class="panel glass corner"><h2>${L('Historical test of this rule', 'בדיקה היסטורית של הכלל')}</h2>
@@ -58,6 +59,7 @@ export async function marketsView(v) {
   v.innerHTML = `<div class="panel glass corner" style="margin-bottom:14px"><form id="mkF" class="row"><input id="mkQ" class="grow" dir="auto" placeholder="${L('Ticker or name: AAPL, NVDA, TEVA.TA, Tesla, אפל…', 'סימול או שם: AAPL, NVDA, TEVA.TA, טסלה, אפל…')}" value="${esc(local.get('mkLast', ''))}"><button class="btn primary">${L('Analyze', 'נתח')}</button><button type="button" id="mkWatch" class="btn">${L('+ Watch', '+ למעקב')}</button></form>
     <p class="xs muted" style="margin:8px 0 0">${L('Real daily prices (Yahoo Finance, Stooq fallback). Technical analysis with every reason shown and a historical test. Not investment advice. JARVIS never buys or sells.', 'מחירים יומיים אמיתיים (Yahoo Finance, ו-Stooq כגיבוי). ניתוח טכני עם כל הסיבות ובדיקה היסטורית. לא ייעוץ השקעות. ג׳ארוויס לא קונה ולא מוכר.')}</p></div>
     <div id="mkOut"></div>
+    <div class="panel glass corner" style="margin-top:14px"><h2>🔎 ${L('Market scanner', 'סורק שוק')} <span class="right row" style="gap:6px">${[['us', L('US large caps', 'ארה״ב')], ['il', L('Tel Aviv', 'תל אביב')], ['etf', L('ETFs', 'תעודות סל')]].map(([k, t]) => `<button class="btn sm" data-scr="${k}">${t}</button>`).join('')}</span></h2><div id="mkScr" class="small muted">${L('Pick a market: every stock is analyzed with the same rule and ranked (takes about a minute the first time, then kept for 6 hours).', 'בחרו שוק: כל מניה מנותחת באותו כלל ומדורגת (בפעם הראשונה בערך דקה, ואז נשמר ל-6 שעות).')}</div></div>
     <div class="grid" style="margin-top:14px"><div class="c6 panel glass corner"><h2>👁 ${L('Watchlist', 'רשימת מעקב')} <span class="right"><button id="mkScan" class="btn sm">${L('Check now', 'בדוק עכשיו')}</button></span></h2><div id="mkWl" class="small"></div><p class="xs muted">${L('Checked twice a day; you get a notification (and Telegram/phone push if connected) when a view changes.', 'נבדקת פעמיים ביום; כשהמסקנה משתנה תקבלו התראה (וגם לטלגרם/לטלפון אם מחוברים).')}</p></div>
       <div class="c6 panel glass corner"><h2>💼 ${L('My portfolio', 'התיק שלי')}</h2><div id="mkPf" class="small"></div>
         <form id="mkH" class="row" style="margin-top:8px"><input name="symbol" placeholder="AAPL" dir="ltr" style="max-width:90px" required><input name="shares" type="number" step="any" min="0" placeholder="${L('shares', 'כמות')}" style="max-width:90px" required><input name="avgPrice" type="number" step="any" min="0" placeholder="${L('avg price', 'מחיר ממוצע')}" style="max-width:110px" required><button class="btn sm">${L('Add', 'הוסף')}</button></form></div></div>`;
@@ -71,6 +73,11 @@ export async function marketsView(v) {
       const acc = Number(local.get('mkAccount', 0)) || ''; const risk = local.get('mkRisk', 1);
       const r = await api(`/api/markets/analyze/${encodeURIComponent(sym)}?lang=${getLang()}&account=${acc}&risk=${risk}`);
       out.innerHTML = analysisHTML(r);
+      $('#mkAlert').onsubmit = async (e) => {
+        e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+        try { await api('/api/brain/watchers', { method: 'POST', body: { metric: 'stock_price', params: { symbol: r.symbol }, op: f.op, value: Number(f.value), label: `${r.symbol} ${f.op} ${f.value}` } }); toast(L('Alert set. Checked every few minutes; you get one notification when it crosses.', 'ההתראה הוגדרה. נבדקת כל כמה דקות; תקבלו התראה אחת כשהמחיר חוצה את הסף.')); }
+        catch (err) { toast(err.message); }
+      };
       $('#mkAcc').onchange = (e) => { local.set('mkAccount', Number(e.target.value) || ''); run(); };
       $('#mkRisk').onchange = (e) => { local.set('mkRisk', Number(e.target.value)); run(); };
     } catch (e) { out.innerHTML = `<div class="panel glass err">✕ ${esc(e.message)}</div>`; }
@@ -90,7 +97,16 @@ export async function marketsView(v) {
   v.addEventListener('click', async (e) => {
     const s = e.target.closest('[data-sym]'); if (s) { e.preventDefault(); $('#mkQ').value = s.dataset.sym; run(); return; }
     const u = e.target.closest('[data-unwatch]'); if (u) { await api(`/api/markets/watch/${u.dataset.unwatch}`, { method: 'DELETE' }); wl(); return; }
-    const h = e.target.closest('[data-rmh]'); if (h) { await api(`/api/markets/holdings/${h.dataset.rmh}`, { method: 'DELETE' }); pf(); }
+    const h = e.target.closest('[data-rmh]'); if (h) { await api(`/api/markets/holdings/${h.dataset.rmh}`, { method: 'DELETE' }); pf(); return; }
+    const sc = e.target.closest('[data-scr]'); if (sc) {
+      $('#mkScr').innerHTML = `<span class="muted">${L('Scanning…', 'סורק…')}</span>`;
+      try {
+        const r = await api(`/api/markets/screen/${sc.dataset.scr}?lang=${getLang()}`);
+        $('#mkScr').innerHTML = `<p class="xs muted">${esc(r.label)} · ${r.ranked.length} ${L('analyzed', 'נותחו')} · ${r.counts.buy} ${he() ? ACT.buy[2] : ACT.buy[1]} · ${r.counts.hold} ${he() ? ACT.hold[2] : ACT.hold[1]} · ${r.counts.avoid} ${he() ? ACT.avoid[2] : ACT.avoid[1]} · ${esc(r.at.slice(0, 16).replace('T', ' '))}</p>
+          <table class="tbl"><thead><tr><th>#</th><th>${L('Stock', 'מניה')}</th><th>${L('View', 'מסקנה')}</th><th>${L('Score', 'ציון')}</th><th>${L('1Y', 'שנה')}</th><th>${L('Main reason', 'סיבה עיקרית')}</th></tr></thead><tbody>${r.ranked.map((x, i) => `<tr><td>${i + 1}</td><td><a href="#" data-sym="${esc(x.symbol)}"><b>${esc(x.symbol)}</b></a> <span class="xs muted">${esc(x.name ?? '')}</span></td><td><span class="tag xs ${ACT[x.action][0]}">${he() ? ACT[x.action][2] : ACT[x.action][1]}</span></td><td>${x.score}</td><td>${sg(x.y1)}</td><td class="xs">${esc(x.top?.[0] ?? '')}</td></tr>`).join('')}</tbody></table>
+          ${r.failed.length ? `<p class="xs err">${L('No data', 'אין נתונים')}: ${r.failed.map((x) => esc(x.symbol)).join(', ')}</p>` : ''}<p class="xs muted">⚠ ${esc(r.disclaimer)}</p>`;
+      } catch (err) { $('#mkScr').innerHTML = `<span class="err">✕ ${esc(err.message)}</span>`; }
+    }
   });
   wl().catch(() => {}); pf().catch(() => {});
   if ($('#mkQ').value) run();

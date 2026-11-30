@@ -12,6 +12,8 @@ It **never buys or sells**. There is no trading tool, and the money-movement ban
 | "השווה בין אנבידיה ל-AMD" | Ranking by score |
 | "תעקוב אחרי מיקרוסופט וגוגל" | Watchlist. It is re-checked twice a day, and a notification is sent when a view changes (also to Telegram or phone push if connected). |
 | "סרוק את רשימת המעקב" | Checks the watchlist now |
+| "אילו מניות כדאי לקנות עכשיו", "סרוק את השוק בתל אביב", "מה תעודות הסל הכי חזקות" | **Scanner**: analyzes a fixed, visible universe with the same rule and ranks it: US large caps (25), Tel Aviv leaders (12), index & sector ETFs (13). Symbols that returned no data are named. Results are kept for 6 hours. When nothing is in the buy zone, it says so. |
+| "תתריע לי אם NVDA יורדת מתחת ל-150", "alert me if TSLA drops more than 5%", "תודיע לי כשטבע הופכת לקנייה" | **Price alerts** as watchers. They are checked every 5 minutes and notify once when the condition becomes true; if it is already true when set, the reply says so right away. On the screen: 🔔 in the view card. |
 | "מה מצב התיק שלי" | Holdings at live prices, with profit/loss per currency |
 
 The **📈 Markets** screen has the same functions: a search box, the view with a score bar, a one-year price chart with the 50- and 200-day averages, every signal, the historical test, risk, and a position-size calculator. It also holds the watchlist and the portfolio. It has no buy or sell button.
